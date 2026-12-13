@@ -33,6 +33,10 @@ struct Tab {
     char *typeahead;
     guint typeahead_timeout;
     gint64 drag_press_time;
+    GtkTreePath *click_path;     /* last primary click, for double-click detection */
+    GtkWidget *click_view;
+    guint32 click_time;
+    int click_x, click_y;
     GtkTreePath *press_path;     /* pressed on a selected item: select only it on release unless dragged */
     gboolean dragging;
     int press_x, press_y;

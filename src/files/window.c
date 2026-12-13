@@ -819,6 +819,7 @@ static void tab_free(Tab *tab) {
     g_list_free_full(tab->forward, (GDestroyNotify)loc_free);
     g_list_free_full(tab->pending_select, g_object_unref);
     g_clear_pointer(&tab->press_path, gtk_tree_path_free);
+    g_clear_pointer(&tab->click_path, gtk_tree_path_free);
     g_clear_pointer(&tab->spring_path, gtk_tree_path_free);
     g_clear_error(&tab->error);
     g_clear_object(&tab->location);

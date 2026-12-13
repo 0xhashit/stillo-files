@@ -264,7 +264,9 @@ static gboolean button_press(GtkWidget *view, GdkEventButton *ev, gpointer data)
     Tab *tab = data;
     if (IS_TREE(view) && ev->window != gtk_tree_view_get_bin_window(GTK_TREE_VIEW(view))) return FALSE;
     tab->active = view;
-    if (ev->type != GDK_BUTTON_PRESS) return FALSE; /* double clicks go to row-activated */
+    /* We take every primary press (for Finder-like selection and drags), so the views never see a whole double
+     * click: GTK's own 2BUTTON_PRESS handling is not reliable after that, notably on Wayland. Count clicks here. */
+    if (ev->type != GDK_BUTTON_PRESS) return ev->button == GDK_BUTTON_PRIMARY;
     gtk_widget_grab_focus(view);
     g_clear_pointer(&tab->press_path, gtk_tree_path_free);
     GtkTreePath *path = path_at(view, (int)ev->x, (int)ev->y);
@@ -288,8 +290,29 @@ static gboolean button_press(GtkWidget *view, GdkEventButton *ev, gpointer data)
     }
     if (!path) {
         if (!ctrl && !shift) unselect_all(view);
+        g_clear_pointer(&tab->click_path, gtk_tree_path_free);
         return FALSE; /* rubber band */
     }
+    int dc_time = 400, dc_dist = 5;
+    g_object_get(gtk_widget_get_settings(view), "gtk-double-click-time", &dc_time, "gtk-double-click-distance",
+                 &dc_dist, NULL);
+    gboolean second = !ctrl && !shift && tab->click_path && gtk_tree_path_compare(tab->click_path, path) == 0 &&
+                      tab->click_view == view && ev->time - tab->click_time <= (guint32)dc_time &&
+                      ABS((int)ev->x - tab->click_x) <= dc_dist * 2 && ABS((int)ev->y - tab->click_y) <= dc_dist * 2;
+    g_clear_pointer(&tab->click_path, gtk_tree_path_free);
+    if (second) {
+        select_only(view, path);
+        g_clear_pointer(&tab->press_path, gtk_tree_path_free);
+        g_object_set_data(G_OBJECT(view), "drag-path", NULL);
+        gtk_tree_path_free(path);
+        activate_selection(tab, view, 0);
+        return TRUE;
+    }
+    tab->click_path = gtk_tree_path_copy(path);
+    tab->click_view = view;
+    tab->click_time = ev->time;
+    tab->click_x = (int)ev->x;
+    tab->click_y = (int)ev->y;
     tab->press_x = (int)ev->x;
     tab->press_y = (int)ev->y;
     tab->dragging = FALSE;
