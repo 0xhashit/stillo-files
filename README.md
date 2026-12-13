@@ -2,17 +2,29 @@
 
 # Stillo Files
 
-A Finder-like file manager for the Stillo desktop: a sidebar of places, tabs, grid, list and column views, Quick Look previews, compress and extract, batch rename, search, and network places (SFTP, SMB, NFS). It needs only GTK 3, GLib and libarchive, so it runs on any desktop.
+A Finder-like file manager: a sidebar of places, tabs, grid, list and column views, Quick Look previews (including PDFs), drag and drop, compress and extract, batch rename, search, file properties and network places (SFTP, SMB, NFS, phones and cameras through GVfs). It needs only GTK 3, GLib and libarchive, so it runs on any desktop.
 
 ![Stillo Files](docs/readme/st-files.webp)
 
 ![Quick Look](docs/readme/cut-files-ql.webp)
 
-## Build and install
+## Install
+
+On Arch Linux or Manjaro, add Stillo's signed pacman repository once ([four steps on stillo.org](https://stillo.org/packages.html)), then:
+
+    sudo pacman -S stillo-files
+
+[Stillo Linux](https://github.com/0xhashit/stillo-linux) comes with it. Make it the folder default in Stillo's Settings > Default Apps, or with `stillo-files --set-default`.
+
+## Build from source
 
     meson setup build && meson compile -C build
-    makepkg -fi        # Arch and Manjaro: builds and installs the stillo-files package
+    makepkg -fi        # or build and install the pacman package
 
-Optional: `poppler-glib` (PDF previews), `gvfs-smb`, `gvfs-mtp`, `gvfs-nfs`, `ffmpegthumbnailer`. Make it the folder default with `stillo-files --set-default` or in Stillo's Settings > Default Apps.
+Optional at run time: `poppler-glib` (PDF previews), `gvfs-smb`, `gvfs-mtp`, `gvfs-nfs`, `ffmpegthumbnailer`.
 
-Part of [Stillo](https://github.com/0xhashit/stillo-desktop). The sources sit at `src/files`, the same path as in the desktop tree.
+## License
+
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The built program links poppler-glib, so binaries built with PDF previews are distributed under GPL-3.0 terms.
+
+Part of [Stillo](https://github.com/0xhashit/stillo-desktop). The sources sit at `src/files`, the same path as in the full Stillo tree, so `stillo-linux/tools/assemble-tree` can lay every repository back into one tree.
