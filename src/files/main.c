@@ -225,7 +225,7 @@ static void thumb_ready(GFile *file, gpointer data) {
 static void startup(GApplication *app, gpointer data) {
     (void)data;
     g_set_application_name("Files");
-    gtk_window_set_default_icon_name("system-file-manager");
+    gtk_window_set_default_icon_name("org.stillo.Files");
     style_install();
     // Our own icons (the column-view symbol). STILLO_FILES_DATADIR points at the source tree while testing.
     const char *datadir = g_getenv("STILLO_FILES_DATADIR");

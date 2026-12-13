@@ -14,5 +14,6 @@ executable('stillo-files',
    'preview.c', 'props.c', 'rename.c', 'search.c', 'connect.c', 'openwith.c', 'style.c'],
   dependencies: files_deps, c_args: files_args, install: true)
 install_data('org.stillo.Files.desktop', install_dir: get_option('datadir') / 'applications')
+install_data('org.stillo.Files.svg', install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps')
 install_data('org.stillo.files.gschema.xml', install_dir: get_option('datadir') / 'glib-2.0' / 'schemas')
 install_subdir('icons', install_dir: get_option('datadir') / 'stillo-files')

@@ -1755,7 +1755,7 @@ ACTION(about) {
     WIN;
     (void)tab;
     gtk_show_about_dialog(GTK_WINDOW(win->window), "program-name", "Stillo Files", "logo-icon-name",
-                          "system-file-manager", "comments", "Files and folders, here and on the network.",
+                          "org.stillo.Files", "comments", "Files and folders, here and on the network.",
                           "website", "https://stillo.org", "version", STILLO_FILES_VERSION, NULL);
 }
 ACTION(sidebar) {
@@ -2191,7 +2191,7 @@ FilesWindow *files_window_new(GtkApplication *app, GFile *location) {
     win->sort_desc = g_settings_get_boolean(settings, "sort-descending");
 
     win->window = gtk_application_window_new(app);
-    gtk_window_set_icon_name(GTK_WINDOW(win->window), "system-file-manager");
+    gtk_window_set_icon_name(GTK_WINDOW(win->window), "org.stillo.Files");
     gtk_style_context_add_class(gtk_widget_get_style_context(win->window), "stillo-files");
     int w = 1060, h = 680;
     g_settings_get(settings, "window-size", "(ii)", &w, &h);
