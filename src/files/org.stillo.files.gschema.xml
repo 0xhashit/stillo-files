@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.stillo.files" path="/org/stillo/files/">
+    <key name="default-view" type="s">
+      <choices><choice value="grid"/><choice value="list"/><choice value="columns"/></choices>
+      <default>'grid'</default>
+      <summary>How folders are shown: icons, a list or columns</summary>
+    </key>
+    <key name="grid-size" type="i">
+      <range min="32" max="160"/>
+      <default>64</default>
+      <summary>Icon size in the icon view</summary>
+    </key>
+    <key name="show-hidden" type="b">
+      <default>false</default>
+      <summary>Show hidden files</summary>
+    </key>
+    <key name="sort-key" type="s">
+      <choices><choice value="name"/><choice value="size"/><choice value="modified"/><choice value="kind"/></choices>
+      <default>'name'</default>
+      <summary>What folders are sorted by</summary>
+    </key>
+    <key name="sort-descending" type="b">
+      <default>false</default>
+      <summary>Sort in reverse order</summary>
+    </key>
+    <key name="sidebar-width" type="i">
+      <default>200</default>
+      <summary>Width of the sidebar</summary>
+    </key>
+    <key name="window-size" type="(ii)">
+      <default>(1060, 680)</default>
+      <summary>Size of new windows</summary>
+    </key>
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Open windows maximized</summary>
+    </key>
+    <key name="terminal" type="s">
+      <default>''</default>
+      <summary>Terminal for Open in Terminal</summary>
+      <description>Empty uses Stillo Terminal, or the first terminal found.</description>
+    </key>
+    <key name="search-index" type="b">
+      <default>false</default>
+      <summary>Index the home folder for faster search</summary>
+      <description>A list of file names in the cache, refreshed at most hourly while Stillo Files runs. Off: every search walks the folders.</description>
+    </key>
+    <key name="previous-file-manager" type="s">
+      <default>''</default>
+      <summary>The folder app before Stillo Files</summary>
+      <description>Set by stillo-files --set-default; --unset-default makes it the default again.</description>
+    </key>
+  </schema>
+</schemalist>

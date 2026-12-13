@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+GenericName=File Manager
+Comment=Browse files and folders, here and on the network
+Keywords=folder;manager;explore;disk;filesystem;finder;nautilus;
+Exec=stillo-files %U
+Icon=system-file-manager
+Terminal=false
+StartupNotify=true
+Categories=GTK;Utility;Core;FileManager;
+MimeType=inode/directory;application/x-gnome-saved-search;
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=stillo-files --new-window
