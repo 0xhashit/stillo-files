@@ -6,11 +6,10 @@ pkgrel=1
 pkgdesc='Stillo Files: a Finder-like file manager with a sidebar, tabs, grid, list and column views, Quick Look and network places'
 arch=('x86_64')
 url='https://stillo.org'
-license=('custom:unknown')
-depends=(gtk3 glib2 libarchive gvfs)
+license=('Apache-2.0')
+depends=(gtk3 glib2 libarchive poppler-glib gvfs)
 makedepends=(meson ninja pkgconf gtk3 libarchive poppler-glib)
 optdepends=(
-  'poppler-glib: the first page of PDFs in Quick Look'
   'gvfs-smb: Windows shares (smb://) in Connect to Server and Network'
   'gvfs-mtp: phones and cameras over USB'
   'gvfs-gphoto2: cameras over PTP'
@@ -39,4 +38,5 @@ build() {
 
 package() {
   meson install -C "$srcdir/build" --destdir "$pkgdir" --no-rebuild
+  install -Dm644 "$_tree/NOTICE" "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
 }
