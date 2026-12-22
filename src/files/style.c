@@ -2,11 +2,12 @@
 // content area, blue selections, a unified title bar. Colours are written out so the app looks the same under
 // another GTK theme. Light and dark follow org.gnome.desktop.interface color-scheme.
 #include "files.h"
+#include "../core/palette.h"
 
 static const char css[] =
 "@define-color fs_bg %s;\n@define-color fs_side %s;\n@define-color fs_view %s;\n@define-color fs_ink %s;\n"
 "@define-color fs_muted %s;\n@define-color fs_accent %s;\n@define-color fs_raised %s;\n@define-color fs_stripe %s;\n"
-"@define-color fs_star %s;\n"
+"@define-color fs_star %s;\n@define-color fs_on_accent %s;\n"
 "window.stillo-files { background-color: @fs_view; color: @fs_ink; }\n"
 "window.stillo-files headerbar.files-bar {\n"
 "  min-height: 52px; padding: 0 10px; background-color: @fs_bg; background-image: none; border: none;\n"
@@ -70,7 +71,7 @@ static const char css[] =
 "window.stillo-files .files-view, window.stillo-files .files-view.view { background-color: @fs_view; color: @fs_ink; }\n"
 "window.stillo-files treeview.files-view { -GtkTreeView-horizontal-separator: 4; }\n"
 "window.stillo-files treeview.files-view:selected, window.stillo-files treeview.files-view:selected:focus {\n"
-"  background-color: @fs_accent; color: white; }\n"
+"  background-color: @fs_accent; color: @fs_on_accent; }\n"
 "window.stillo-files treeview.files-view.unfocused:selected { background-color: alpha(@fs_ink, 0.14); color: @fs_ink; }\n"
 "window.stillo-files treeview.files-view header button { background: none; border: none; box-shadow: none;\n"
 "  font-size: 0.86em; font-weight: 600; color: @fs_muted; padding: 4px 8px;\n"
@@ -101,7 +102,7 @@ static const char css[] =
 "window.stillo-files .search-bar { background-color: @fs_bg; padding: 6px 12px; box-shadow: inset 0 -1px alpha(@fs_ink, 0.08); }\n"
 "window.stillo-files .search-bar button.scope { min-height: 24px; padding: 0 10px; border-radius: 12px; border: none;\n"
 "  box-shadow: none; background: alpha(@fs_ink, 0.06); color: @fs_ink; font-weight: 500; }\n"
-"window.stillo-files .search-bar button.scope:checked { background: @fs_accent; color: white; }\n"
+"window.stillo-files .search-bar button.scope:checked { background: @fs_accent; color: @fs_on_accent; }\n"
 "popover.files-popover, popover.files-popover.background { padding: 10px; }\n"
 "popover .op-title { font-weight: 600; }\n"
 "popover .op-row progressbar trough { min-height: 5px; border-radius: 3px; }\n"
@@ -117,10 +118,10 @@ static const char css[] =
 "  font-size: 0.92em; }\n"
 "box.quick-look .ql-body { background-color: @fs_view; border-radius: 0 0 12px 12px; }\n"
 "box.quick-look button { border-radius: 7px; }\n"
-"box.quick-look button.suggested-action { background-image: none; background-color: @fs_accent; color: white;\n"
+"box.quick-look button.suggested-action { background-image: none; background-color: @fs_accent; color: @fs_on_accent;\n"
 "  border: none; box-shadow: none; }\n"
 "window.stillo-files button.suggested-action, dialog button.suggested-action { background-image: none;\n"
-"  background-color: @fs_accent; color: white; border-color: transparent; }\n"
+"  background-color: @fs_accent; color: @fs_on_accent; border-color: transparent; }\n"
 /* dialogs (properties, compress, connect, rename, conflicts) */
 "dialog, messagedialog { background-color: @fs_bg; color: @fs_ink; }\n"
 "dialog headerbar, messagedialog headerbar { background-color: @fs_bg; background-image: none; border: none;\n"
@@ -134,7 +135,7 @@ static const char css[] =
 "dialog entry, dialog combobox button, dialog spinbutton { border-radius: 7px; }\n"
 "dialog entry:focus { border-color: @fs_accent; box-shadow: inset 0 0 0 1px @fs_accent; }\n"
 "dialog checkbutton check:checked, dialog radiobutton radio:checked { background-color: @fs_accent; border-color: @fs_accent;\n"
-"  color: white; background-image: none; }\n"
+"  color: @fs_on_accent; background-image: none; }\n"
 ".files-props .prop-key { color: @fs_muted; }\n"
 ".files-props .prop-title { font-weight: 700; font-size: 1.15em; }\n"
 ".files-rename .preview-new { color: @fs_accent; }\n";
@@ -151,13 +152,19 @@ gboolean style_dark(void) {
     return theme && g_str_has_suffix(theme, "-dark");
 }
 
+void style_accent(GdkRGBA *color) {
+    gdk_rgba_parse(color, fg_palette_color(fg_palette_current(interface_prefs), style_dark(), FG_TONE_ACCENT));
+}
+
 static void load(void) {
     gboolean dark = style_dark();
+    const FgPalette *p = fg_palette_current(interface_prefs);
     g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", dark, NULL);
     g_autofree char *text = g_strdup_printf(css,
-        dark ? "#2a2a2c" : "#f6f6f8", dark ? "#252527" : "#ececef", dark ? "#1e1e20" : "#ffffff",
-        dark ? "#f2f2f7" : "#1d1d1f", dark ? "#98989f" : "#6e6e73", dark ? "#0a84ff" : "#007aff",
-        dark ? "#3a3a3c" : "#ffffff", dark ? "#232325" : "#f5f5f7", dark ? "#ffd60a" : "#f5a623");
+        fg_palette_or(p, dark, FG_TONE_SURFACE, dark ? "#2a2a2c" : "#f6f6f8"), fg_palette_or(p, dark, FG_TONE_BACKGROUND, dark ? "#252527" : "#ececef"), fg_palette_or(p, dark, FG_TONE_VIEW, dark ? "#1e1e20" : "#ffffff"),
+        fg_palette_or(p, dark, FG_TONE_INK, dark ? "#f2f2f7" : "#1d1d1f"), fg_palette_or(p, dark, FG_TONE_MUTED, dark ? "#98989f" : "#6e6e73"), fg_palette_or(p, dark, FG_TONE_ACCENT, dark ? "#0a84ff" : "#007aff"),
+        p != &fg_palettes[0] && dark ? "mix(@fs_bg, @fs_ink, 0.07)" : dark ? "#3a3a3c" : "#ffffff", dark ? "#232325" : "#f5f5f7", dark ? "#ffd60a" : "#f5a623",
+        fg_palette_color(p, dark, FG_TONE_ON_ACCENT));
     g_autoptr(GError) error = NULL;
     if (!gtk_css_provider_load_from_data(provider, text, -1, &error))
         g_warning("Stillo Files style: %s", error->message);
@@ -177,6 +184,7 @@ void style_install(void) {
     if (schema && g_settings_schema_has_key(schema, "color-scheme")) {
         interface_prefs = g_settings_new("org.gnome.desktop.interface");
         g_signal_connect(interface_prefs, "changed::color-scheme", G_CALLBACK(scheme_changed), NULL);
+        g_signal_connect(interface_prefs, "changed::gtk-theme", G_CALLBACK(scheme_changed), NULL);
     }
     provider = gtk_css_provider_new();
     load();

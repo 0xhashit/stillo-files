@@ -161,6 +161,7 @@ void sidebar_drop_files(GtkWidget *sidebar);
 /* ---- style.c ---- */
 void style_install(void);
 gboolean style_dark(void);
+void style_accent(GdkRGBA *color);
 
 /* ---- window.c ---- */
 FilesWindow *files_window_new(GtkApplication *app, GFile *location);

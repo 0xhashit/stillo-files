@@ -741,8 +741,8 @@ static gboolean draw_pie(GtkWidget *w, cairo_t *cr, gpointer data) {
     cairo_set_source_rgba(cr, ink.red, ink.green, ink.blue, 0.25);
     cairo_arc(cr, cx, cy, r, 0, 2 * G_PI);
     cairo_stroke(cr);
-    GdkRGBA accent = {0.0, 0.478, 1.0, 1};
-    if (style_dark()) accent = (GdkRGBA){0.039, 0.518, 1.0, 1};
+    GdkRGBA accent;
+    style_accent(&accent);
     gdk_cairo_set_source_rgba(cr, &accent);
     cairo_move_to(cr, cx, cy);
     cairo_arc(cr, cx, cy, r - 2.5, -G_PI / 2, -G_PI / 2 + 2 * G_PI * MAX(f, 0.04));
