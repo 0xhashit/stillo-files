@@ -10,9 +10,13 @@ A Finder-like file manager: a sidebar of places, tabs, grid, list and column vie
 
 ## Install
 
-On Arch Linux or Manjaro, add Stillo's signed pacman repository once ([four steps on stillo.org](https://stillo.org/packages.html)), then:
+Add Stillo's signed package repository once ([steps on stillo.org](https://stillo.org/packages.html)), then install the package. On Arch Linux or Manjaro:
 
     sudo pacman -S stillo-files
+
+On Ubuntu 24.04, Ubuntu 26.04 or Debian 13 (64-bit PCs):
+
+    sudo apt install stillo-files
 
 [Stillo Linux](https://github.com/0xhashit/stillo-linux) comes with it. Make it the folder default in Stillo's Settings > Default Apps, or with `stillo-files --set-default`.
 
