@@ -664,7 +664,8 @@ static void view_button_toggled(GtkToggleButton *b, gpointer data) {
         if (win->view_buttons[i] != GTK_WIDGET(b)) continue;
         GAction *a = g_action_map_lookup_action(G_ACTION_MAP(win->window), "view");
         static const char *const names[] = {"grid", "list", "columns"};
-        g_action_change_state(a, g_variant_new_string(names[i]));
+        /* Activate, not change_state: only activation switches the view (act_view). */
+        g_action_activate(a, g_variant_new_string(names[i]));
     }
 }
 

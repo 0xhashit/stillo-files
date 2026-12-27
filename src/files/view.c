@@ -666,7 +666,7 @@ static void header_clicked(GtkTreeViewColumn *col, gpointer data) {
     }
     GAction *a = g_action_map_lookup_action(G_ACTION_MAP(win->window), "sort");
     static const char *const names[] = {"name", "size", "modified", "kind"};
-    g_action_change_state(a, g_variant_new_string(names[key]));
+    g_action_activate(a, g_variant_new_string(names[key])); /* change_state would skip act_sort */
 }
 
 static GtkTreeViewColumn *text_column(Tab *tab, const char *title, GtkTreeCellDataFunc func, int model_col,
