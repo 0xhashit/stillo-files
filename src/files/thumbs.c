@@ -2,6 +2,7 @@
 // gdk-pixbuf or an installed thumbnailer (/usr/share/thumbnailers) and write them back. Two workers at most,
 // a thumbnailer gets 10 s and 1 GiB of address space, and the in-memory cache holds at most CACHE_MAX images.
 #include "files.h"
+#include "../settings/app-preferences.h"
 #include <errno.h>
 #include <glib/gstdio.h>
 #include <signal.h>
@@ -157,7 +158,7 @@ static void limit_child(gpointer data) {
 static char **thumbnailer_env(void) {
     static char **env;
     if (g_once_init_enter(&env)) {
-        char **e = g_get_environ();
+        char **e = fg_host_environment();
         g_autofree char *reg = g_build_filename(g_get_user_cache_dir(), "stillo-files", "gst-registry.bin", NULL);
         g_autofree char *dir = g_path_get_dirname(reg);
         g_mkdir_with_parents(dir, 0700);

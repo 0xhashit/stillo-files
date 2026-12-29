@@ -1775,8 +1775,10 @@ static const GActionEntry entries[] = {
     {"new-window", act_new_window}, {"new-tab", act_new_tab}, {"close-tab", act_close_tab},
     {"next-tab", act_next_tab}, {"prev-tab", act_prev_tab}, {"back", act_back}, {"forward", act_forward},
     {"up", act_up}, {"home", act_home}, {"reload", act_reload}, {"location", act_location}, {"search", act_search},
-    {"view", act_view, "s", "'grid'"}, {"sort", act_sort, "s", "'name'"}, {"reverse", act_reverse, NULL, "false"},
-    {"show-hidden", act_hidden, NULL, "false"}, {"zoom-in", act_zoom_in}, {"zoom-out", act_zoom_out},
+    {"view", act_view, "s", "'grid'"}, {"sort", act_sort, "s", "'name'"},
+    /* Boolean actions receive their new value on change-state. A key activation has no parameter. */
+    {"reverse", NULL, NULL, "false", act_reverse}, {"show-hidden", NULL, NULL, "false", act_hidden},
+    {"zoom-in", act_zoom_in}, {"zoom-out", act_zoom_out},
     {"zoom-reset", act_zoom_reset}, {"open", act_open}, {"open-tab", act_open_tab}, {"open-window", act_open_window},
     {"open-with", act_open_with, "s"}, {"open-with-other", act_open_with_other}, {"open-location", act_open_location},
     {"terminal", act_terminal}, {"cut", act_cut}, {"copy", act_copy}, {"paste", act_paste},

@@ -186,7 +186,10 @@ static gpointer build_index(gpointer data) {
     g_autofree char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);
     FILE *out = g_fopen(tmp, "w");
-    if (!out) goto done;
+    if (!out) {
+        g_atomic_int_set(&index_building, 0);
+        return NULL;
+    }
     const char *home = g_get_home_dir();
     fprintf(out, "stillo-files-index 1\t%s\n", home);
     Search skip = {.hidden = FALSE};
@@ -230,7 +233,6 @@ static gpointer build_index(gpointer data) {
     gboolean ok = fclose(out) == 0 && search_index_enabled();
     if (ok) g_rename(tmp, path);
     else g_unlink(tmp);
-done:
     g_atomic_int_set(&index_building, 0);
     return NULL;
 }

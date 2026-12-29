@@ -2,6 +2,7 @@
 // browsers, portals and Electron apps call). An open window that already shows the folder is brought to the front
 // and the items are selected there.
 #include "window.h"
+#include "../settings/app-preferences.h"
 #include <gio/gdesktopappinfo.h>
 #include <glib/gstdio.h>
 #include <string.h>
@@ -76,17 +77,16 @@ static void sync_service(void) {
  * it instead of to whatever the system lists first, which on Stillo is Stillo Files again. */
 void files_set_default(gboolean on) {
     g_autoptr(GDesktopAppInfo) app = g_desktop_app_info_new(DESKTOP_ID);
-    g_autoptr(GSettings) prefs = g_settings_new("org.stillo.files");
     if (on && !app) {
         g_printerr("stillo-files: %s is not installed, so it cannot become the default.\n", DESKTOP_ID);
     } else if (on) {
         g_autoptr(GAppInfo) old = g_app_info_get_default_for_type("inode/directory", FALSE);
         if (old && g_strcmp0(g_app_info_get_id(old), DESKTOP_ID) != 0)
-            g_settings_set_string(prefs, "previous-file-manager", g_app_info_get_id(old));
+            g_settings_set_string(settings, "previous-file-manager", g_app_info_get_id(old));
         g_app_info_set_as_default_for_type(G_APP_INFO(app), "inode/directory", NULL);
         g_app_info_set_as_default_for_type(G_APP_INFO(app), "application/x-gnome-saved-search", NULL);
     } else if (files_is_default()) {
-        g_autofree char *prev = g_settings_get_string(prefs, "previous-file-manager");
+        g_autofree char *prev = g_settings_get_string(settings, "previous-file-manager");
         g_autoptr(GDesktopAppInfo) back = prev && *prev ? g_desktop_app_info_new(prev) : NULL;
         g_app_info_reset_type_associations("inode/directory");
         g_app_info_reset_type_associations("application/x-gnome-saved-search");
@@ -225,6 +225,7 @@ static void thumb_ready(GFile *file, gpointer data) {
 static void startup(GApplication *app, gpointer data) {
     (void)data;
     g_set_application_name("Files");
+    gtk_icon_theme_add_resource_path(gtk_icon_theme_get_default(), "/org/stillo/app/icons");
     gtk_window_set_default_icon_name("org.stillo.Files");
     style_install();
     // Our own icons (the column-view symbol). STILLO_FILES_DATADIR points at the source tree while testing.
@@ -391,6 +392,8 @@ static void files_app_class_init(FilesAppClass *klass) {
 }
 
 int main(int argc, char **argv) {
+    settings = fg_app_settings("org.stillo.files");
+    if (!settings) return 1;
     GApplication *app = g_object_new(files_app_get_type(), "application-id", FILES_APP_ID, "flags",
                                      G_APPLICATION_HANDLES_OPEN | G_APPLICATION_HANDLES_COMMAND_LINE, NULL);
     const GOptionEntry options[] = {
@@ -414,7 +417,6 @@ int main(int argc, char **argv) {
     g_signal_connect(quit, "activate", G_CALLBACK(quit_activated), app);
     g_action_map_add_action(G_ACTION_MAP(app), G_ACTION(quit));
     g_object_unref(quit);
-    if (!settings) settings = g_settings_new("org.stillo.files");
     g_application_set_inactivity_timeout(app, 10000);
     int status = g_application_run(app, argc, argv);
     g_object_unref(app);

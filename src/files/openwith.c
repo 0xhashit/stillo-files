@@ -1,11 +1,23 @@
 // Opening files: with the default app, with another app (and making it the default), and Open in Terminal.
 #include "files.h"
+#include "../settings/app-preferences.h"
 #include <gio/gdesktopappinfo.h>
 
 static GAppLaunchContext *launch_context(GtkWindow *parent) {
     GdkDisplay *display = parent ? gtk_widget_get_display(GTK_WIDGET(parent)) : gdk_display_get_default();
     GdkAppLaunchContext *ctx = gdk_display_get_app_launch_context(display);
     gdk_app_launch_context_set_timestamp(ctx, gtk_get_current_event_time());
+    /* An app opened from Files may outlive the AppImage and its private GTK modules. */
+    if (g_getenv("STILLO_PORTABLE_ROOT")) {
+        g_auto(GStrv) host = fg_host_environment();
+        g_auto(GStrv) keys = g_listenv();
+        for (int i = 0; keys[i]; i++) {
+            const char *value = g_environ_getenv(host, keys[i]);
+            if (!value) g_app_launch_context_unsetenv(G_APP_LAUNCH_CONTEXT(ctx), keys[i]);
+            else if (g_strcmp0(value, g_getenv(keys[i])))
+                g_app_launch_context_setenv(G_APP_LAUNCH_CONTEXT(ctx), keys[i], value);
+        }
+    }
     return G_APP_LAUNCH_CONTEXT(ctx);
 }
 
@@ -150,13 +162,8 @@ void open_in_terminal(GtkWindow *parent, GFile *dir) {
     }
     const char *term = files_terminal();
     g_autoptr(GError) error = NULL;
-    gboolean ok = FALSE;
-    if (g_str_equal(term, "stillo-terminal")) {
-        char *argv[] = {(char *)term, "--working-directory", path, NULL};
-        ok = g_spawn_async(path, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error);
-    } else {
-        char *argv[] = {(char *)term, NULL};
-        ok = g_spawn_async(path, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error);
-    }
-    if (!ok) ops_show_error(parent, "The terminal could not be opened", error);
+    g_auto(GStrv) env = fg_host_environment();
+    char *argv[] = {(char *)term, g_str_equal(term, "stillo-terminal") ? "--working-directory" : NULL, path, NULL};
+    if (!g_spawn_async(path, argv, env, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error))
+        ops_show_error(parent, "The terminal could not be opened", error);
 }

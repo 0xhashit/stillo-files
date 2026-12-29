@@ -1,0 +1,7 @@
+<gresources>
+  <gresource prefix="/org/stillo/app">
+    <file>gschemas.compiled</file>
+    <file alias="icons/scalable/apps/org.stillo.Files.svg">org.stillo.Files.svg</file>
+    <file alias="icons/scalable/actions/stillo-view-columns-symbolic.svg">icons/hicolor/scalable/actions/stillo-view-columns-symbolic.svg</file>
+  </gresource>
+</gresources>

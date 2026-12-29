@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Exercise downloaded files with only the host desktop's schemas and a private home and bus.
+set -euo pipefail
+app=${1:?usage: packaging/portable/check files|mail|monitor|notes|terminal [output-directory]}
+case "$app" in files|mail|monitor|notes|terminal) ;; *) exit 2 ;; esac
+out=$(realpath "${2:-dist}")
+if [[ ${3:-} != --in-session ]]; then
+    (cd "$out" && sha256sum -c "stillo-$app.sha256")
+    home=$(mktemp -d)
+    trap 'rm -rf "$home"' EXIT
+    mkdir -m700 "$home/run" "$home/bin"
+    env -i HOME="$home" PATH="$home/bin:/usr/bin:/bin" XDG_RUNTIME_DIR="$home/run" \
+        USER="$(id -un)" SHELL=/bin/sh LANG=C.UTF-8 GDK_BACKEND=x11 GSETTINGS_BACKEND=keyfile \
+        NO_AT_BRIDGE=1 APPIMAGE_EXTRACT_AND_RUN=1 \
+        xvfb-run -a dbus-run-session -- "$0" "$app" "$out" --in-session
+    exit
+fi
+cd "$HOME"
+cat > mock-settings <<'TEST'
+#!/bin/sh
+test -z "${STILLO_PORTABLE_ROOT:-}" && test -z "${FONTCONFIG_FILE:-}" || exit 1
+printf '%s\n' "$*" >"$HOME/opened-page"
+TEST
+chmod +x mock-settings
+for program in "$out/stillo-$app" "$out/stillo-$app-x86_64.AppImage"; do
+    echo "Testing $program"
+    if [[ $app == terminal ]]; then
+        "$program" --list themes > themes
+        grep -q 'stillo' themes
+        # With no options after "--", GApplication used to swallow the separator.
+        timeout 15 "$program" -- /usr/bin/touch command-ran
+        test -f command-ran
+        rm command-ran
+        timeout 15 "$program" -- /bin/sh -c 'test -t 0 && test -z "${STILLO_PORTABLE_ROOT:-}" && test -z "${GIO_MODULE_DIR:-}" && test -z "${FONTCONFIG_FILE:-}" && test -z "${LD_LIBRARY_PATH:-}" && echo ok > pty'
+        grep -q ok pty
+        rm pty
+    elif [[ $app == files || $app == monitor ]]; then
+        config="$HOME/.config/stillo/$app/preferences.ini"
+        rm -f "$config"
+        if [[ $app == files ]]; then
+            mkdir -p "$HOME/Documents"
+            args=("$HOME/Documents")
+        else
+            args=(--tab memory)
+        fi
+        XDG_CURRENT_DESKTOP=GNOME timeout -k 2 25 "$program" "${args[@]}" &
+        pid=$!
+        window=$(timeout 12 xdotool search --sync --onlyvisible --limit 1 --class "stillo-$app")
+        xdotool windowfocus --sync "$window"
+        sleep .6
+        if [[ $app == files ]]; then
+            xdotool key ctrl+3
+            sleep .3
+            xdotool key ctrl+h
+            sleep .3
+            XDG_CURRENT_DESKTOP=GNOME timeout 8 "$program" --quit
+            wait "$pid"
+            grep -Fx "default-view='columns'" "$config"
+            grep -Fx 'show-hidden=true' "$config"
+        else
+            xdotool key ctrl+5
+            sleep .4
+            xdotool key ctrl+q
+            wait "$pid"
+            grep -Fx "tab='network'" "$config"
+        fi
+        continue
+    elif [[ $app == mail ]]; then
+        timeout 20 "$program" --mail-setup providers > providers.ini
+        grep -Fx '[gmail]' providers.ini
+        timeout 20 "$program" --mail-setup discover test@gmail.com > discovery.ini
+        grep -Fx 'imap-host=imap.gmail.com' discovery.ini
+        test ! -e "$HOME/.config/stillo/mail/accounts.ini"
+    else
+        marker="test-$RANDOM-$$"
+        timeout 15 "$program" --new "$marker"
+        grep -rq "$marker" .local/share/stillo/notes
+    fi
+    # Cover a clean desktop, a second desktop with Stillo installed, and Stillo itself.
+    rm -f bin/stillo-settings
+    for desktop in GNOME KDE Stillo:GNOME; do
+        if [[ $desktop == KDE ]]; then ln -s ../mock-settings bin/stillo-settings; fi
+        rm -f opened-page
+        XDG_CURRENT_DESKTOP="$desktop" timeout -k 2 20 "$program" &
+        pid=$!
+        window=$(timeout 10 xdotool search --sync --onlyvisible --limit 1 --class "stillo-$app")
+        xdotool windowfocus --sync "$window"
+        sleep .3
+        xdotool key ctrl+comma
+        if [[ $desktop != Stillo:GNOME ]]; then
+            prefs=$(timeout 6 xdotool search --sync --onlyvisible --limit 1 --name "^${app^} Settings$")
+            test ! -f opened-page
+            xdotool windowfocus --sync "$prefs" key Escape
+        else
+            for _ in {1..50}; do [[ -f opened-page ]] && break; sleep .1; done
+            grep -Fx -- "--page $app" opened-page
+            if xdotool search --onlyvisible --name "^${app^} Settings$"; then exit 1; fi
+        fi
+        if [[ $app == mail ]]; then
+            # Let GTK release the application ID before starting the next session.
+            xdotool windowfocus --sync "$window" key ctrl+q
+            wait "$pid"
+        else
+            kill "$pid"
+            wait "$pid" || [[ $? == 143 ]]
+        fi
+    done
+done

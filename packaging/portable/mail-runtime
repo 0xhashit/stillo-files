@@ -1,0 +1,35 @@
+# Sourced by Mail's AppRun. Keep the fixed-length paths used by Ubuntu's
+# WebKitGTK and Enchant inside a private directory for this invocation.
+lib=/usr/lib/x86_64-linux-gnu
+runtime="$cache/mail-runtime"
+[ "${#runtime}" = "${#lib}" ] || exit 1
+cp -R "$root/usr/mail-runtime" "$runtime"
+ln -s "$root/usr/lib" "$runtime/lib"
+cp "$program" "$runtime/stillo-mail"
+program="$runtime/stillo-mail"
+
+# Use the host's sandbox tools where available (including its AppArmor profile).
+# Otherwise supply the distribution builds, with no change to sandbox options.
+bwrap=/usr/bin/bwrap
+proxy=/usr/bin/xdg-dbus-proxy
+if [ ! -x "$bwrap" ]; then
+    bwrap="$cache/b"
+    cp "$root/usr/bin/bwrap" "$bwrap"
+    ln -s b "$cache/bwrap"
+    export PATH="$PATH:$cache"
+fi
+if [ ! -x "$proxy" ]; then
+    proxy="$cache/dbus-proxy"
+    cp "$root/usr/bin/xdg-dbus-proxy" "$proxy"
+fi
+
+# Match bytes, including NULs. This relocates the helper and injected-bundle
+# paths and WebKit's corresponding read-only sandbox mounts together.
+LC_ALL=C sed -e "s|$lib|$runtime|g" -e "s|/usr/bin/bwrap|$bwrap|g" \
+    -e "s|/usr/bin/xdg-dbus-proxy|$proxy|g" \
+    "$root/usr/libwebkit2gtk-4.1.so.0" >"$runtime/libwebkit2gtk-4.1.so.0"
+LC_ALL=C sed "s|$lib|$runtime|g" "$root/usr/libenchant-2.so.2" >"$runtime/libenchant-2.so.2"
+
+# The reader always requests software rendering. Apply that policy before
+# WebKit's first GL probe so bundled libraries never mix with host GPU drivers.
+export WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1

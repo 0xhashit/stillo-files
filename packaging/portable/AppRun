@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+# The runtime supplies APPDIR, including when running without FUSE.
+root=${APPDIR:-$(dirname "$(realpath "$0")")}
+if [ -f "$root/mail-runtime" ]; then
+    cache=$(mktemp -d /tmp/sXXXXXX)
+else
+    cache=$(mktemp -d)
+fi
+trap 'rm -rf "$cache"' EXIT
+sed "s|@APPDIR@|$root|g" "$root/loaders.in" >"$cache/loaders"
+export STILLO_ORIGINAL_GDK_PIXBUF_MODULE_FILE="${GDK_PIXBUF_MODULE_FILE:-}"
+export STILLO_ORIGINAL_GIO_MODULE_DIR="${GIO_MODULE_DIR:-}"
+export STILLO_ORIGINAL_XDG_DATA_DIRS="${XDG_DATA_DIRS:-}"
+export STILLO_ORIGINAL_FONTCONFIG_FILE="${FONTCONFIG_FILE:-}"
+export STILLO_ORIGINAL_FONTCONFIG_PATH="${FONTCONFIG_PATH:-}"
+export STILLO_ORIGINAL_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+# Use the desktop's fontconfig with its own rules. Newer rule formats can break
+# older readers. On minimal systems supply both the reader and its configuration.
+if [ ! -f /etc/fonts/fonts.conf ] || {
+    [ ! -e /usr/lib/libfontconfig.so.1 ] && [ ! -e /usr/lib64/libfontconfig.so.1 ] &&
+    [ ! -e /usr/lib/x86_64-linux-gnu/libfontconfig.so.1 ]
+}; then
+    export LD_LIBRARY_PATH="$root/usr/fontconfig${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export FONTCONFIG_PATH="$root/etc/fonts"
+    export FONTCONFIG_FILE="$FONTCONFIG_PATH/fonts.conf"
+fi
+export STILLO_PORTABLE_ROOT="$root"
+export GDK_PIXBUF_MODULE_FILE="$cache/loaders"
+export GIO_MODULE_DIR="$root/usr/lib/gio"
+export XDG_DATA_DIRS="$root/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+program="$root/usr/bin/@BINARY@"
+if [ -f "$root/mail-runtime" ]; then
+    . "$root/mail-runtime"
+fi
+"$program" "$@"

@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# From a standalone checkout on Ubuntu 24.04 x86-64. The combined tree can build any app too.
+set -euo pipefail
+app=${1:?usage: packaging/portable/build files|mail|monitor|notes|terminal [output-directory]}
+case "$app" in
+  files) id=org.stillo.Files ;;
+  mail) id=org.stillo.Mail ;;
+  monitor) id=org.stillo.Monitor ;;
+  notes) id=org.stillo.Notes ;;
+  terminal) id=org.stillo.Terminal ;;
+  *) exit 2 ;;
+esac
+[[ $(uname -m) == x86_64 ]]
+name=stillo-$app
+out=$(realpath -m "${2:-dist}")
+mkdir -p "$out"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+meson setup "$work/build" . --prefix=/usr --libexecdir=lib --buildtype=release --wrap-mode=nodownload
+meson compile -C "$work/build" -j "${STILLO_JOBS:-4}" "$name"
+meson test -C "$work/build" --print-errorlogs -j "${STILLO_JOBS:-4}"
+install -Dm755 "$work/build/src/$app/$name" "$out/$name"
+strip --strip-unneeded "$out/$name"
+# Use an immutable upstream release and check it before adding our SquashFS.
+runtime=${APPIMAGE_RUNTIME:-$work/runtime}
+if [[ -z ${APPIMAGE_RUNTIME:-} ]]; then
+    curl --fail --silent --show-error --location --retry 3 \
+        https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 -o "$runtime"
+fi
+echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $runtime" | sha256sum -c -
+dir=$work/AppDir
+mkdir -p "$dir/usr/"{bin,lib,share/icons,share/doc}
+install -m755 "$out/$name" "$dir/usr/bin/$name"
+install -m644 "src/$app/$id.desktop" "src/$app/$id.svg" "$dir"
+ln -s "$id.svg" "$dir/.DirIcon"
+cp LICENSE NOTICE "$dir/usr/share/doc/"
+cp -r /usr/share/icons/Adwaita "$dir/usr/share/icons/"
+install -Dm644 /usr/share/icons/hicolor/index.theme "$dir/usr/share/icons/hicolor/index.theme"
+cp -r /usr/share/mime "$dir/usr/share/"
+# Ship rules the bundled fontconfig understands, while loading the user's own fonts.
+mkdir -p "$dir/etc/fonts/conf.d"
+cp /etc/fonts/fonts.conf "$dir/etc/fonts/"
+cp -L /etc/fonts/conf.d/*.conf "$dir/etc/fonts/conf.d/"
+# GTK 3 loads SVG, dconf and TLS support dynamically. Keep the launcher environment out
+# of the dynamic linker's search path for programs started inside a terminal.
+multiarch=$(gcc -print-multiarch)
+lib=/usr/lib/$multiarch
+pix=$lib/gdk-pixbuf-2.0/2.10.0
+mkdir "$dir/usr/lib/"{gio,pixbuf}
+cp "$lib/gio/modules/libdconfsettings.so" "$lib/gio/modules/libgiognutls.so" "$dir/usr/lib/gio/"
+cp "$pix"/loaders/*.so "$dir/usr/lib/pixbuf/"
+"$(pkg-config --variable=gdk_pixbuf_query_loaders gdk-pixbuf-2.0)" "$dir"/usr/lib/pixbuf/*.so | sed "s|$dir/|@APPDIR@/|g" >"$dir/loaders.in"
+grep -q 'libpixbufloader-svg' "$dir/loaders.in"
+binaries=("$dir/usr/bin/$name" "$dir"/usr/lib/{gio,pixbuf}/*.so)
+if [[ $app == mail ]]; then
+    # WebKit launches its own rendering and network processes. Enchant dlopens the
+    # spellchecker. Neither the helpers nor the dictionary are covered by ldd.
+    wk=$lib/webkit2gtk-4.1
+    helpers=$dir/usr/mail-runtime
+    mkdir -p "$helpers"/{webkit2gtk-4.1,enchant-2} "$dir/usr/share/hunspell"
+    cp "$wk"/WebKit*Process "$helpers/webkit2gtk-4.1/"
+    cp -r "$wk/injected-bundle" "$helpers/webkit2gtk-4.1/"
+    cp "$lib"/enchant-2/enchant_hunspell.so "$helpers/enchant-2/"
+    cp -L /usr/share/hunspell/en_US.{aff,dic} "$dir/usr/share/hunspell/"
+    cp -r /usr/share/enchant-2 "$dir/usr/share/"
+    install -m755 /usr/bin/{bwrap,xdg-dbus-proxy} "$dir/usr/bin/"
+    binaries+=("$helpers"/webkit2gtk-4.1/{WebKit*Process,injected-bundle/*.so}
+               "$helpers"/enchant-2/*.so "$dir"/usr/bin/{bwrap,xdg-dbus-proxy})
+fi
+ldd "${binaries[@]}" >"$work/libs"
+if grep 'not found' "$work/libs"; then exit 1; fi
+awk '$2 == "=>" && $3 ~ /^\// { print $3 }' "$work/libs" | sort -u >"$work/paths"
+while read -r so; do
+    case "${so##*/}" in
+        libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|libresolv.so.*|librt.so.*|libutil.so.*|libanl.so.*) continue ;;
+    esac
+    cp -L "$so" "$dir/usr/lib/"
+done <"$work/paths"
+mkdir "$dir/usr/fontconfig"
+mv "$dir/usr/lib/libfontconfig.so.1" "$dir/usr/fontconfig/"
+# Carry redistribution notices for the bundled Ubuntu packages, including runtime modules.
+mkdir -p "$dir/usr/share/doc/packages"
+for notice in /usr/share/doc/*/copyright; do
+    [[ -f "$notice" ]] || continue
+    pkg=$(basename "$(dirname "$notice")")
+    cp -L "$notice" "$dir/usr/share/doc/packages/$pkg"
+done
+cp -r /usr/share/common-licenses "$dir/usr/share/"
+if [[ $app == mail ]]; then
+    # Release WebKitGTK does not support WEBKIT_EXEC_PATH. The private launcher
+    # supplies paths of equal length in copies of these two libraries only.
+    grep -aFq "$wk" "$dir/usr/lib/libwebkit2gtk-4.1.so.0"
+    grep -aFq "$lib/enchant-2" "$dir/usr/lib/libenchant-2.so.2"
+    mv "$dir"/usr/lib/{libwebkit2gtk-4.1.so.0,libenchant-2.so.2} "$dir/usr/"
+    patchelf --force-rpath --set-rpath '$ORIGIN:$ORIGIN/lib' "$dir/usr/bin/$name"
+    for helper in "$helpers"/webkit2gtk-4.1/WebKit*Process; do
+        patchelf --force-rpath --set-rpath '$ORIGIN/..:$ORIGIN/../lib' "$helper"
+    done
+    for helper in "$dir"/usr/bin/{bwrap,xdg-dbus-proxy}; do
+        patchelf --force-rpath --set-rpath '$ORIGIN/mail-runtime/lib' "$helper"
+    done
+    cp packaging/portable/mail-runtime "$dir/"
+else
+    patchelf --force-rpath --set-rpath '$ORIGIN/../lib' "$dir/usr/bin/$name"
+fi
+sed "s/@BINARY@/$name/g" packaging/portable/AppRun >"$dir/AppRun"
+chmod 755 "$dir/AppRun"
+image=$name-x86_64.AppImage
+mksquashfs "$dir" "$work/image" -noappend -all-root -no-progress -comp gzip -processors "${STILLO_JOBS:-4}"
+cat "$runtime" "$work/image" >"$out/$image"
+chmod 755 "$out/$image"
+(cd "$out" && sha256sum "$name" "$image" >"$name.sha256")
