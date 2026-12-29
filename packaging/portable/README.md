@@ -25,3 +25,7 @@ Use Ubuntu 24.04 amd64 and the dependencies listed in this repository’s binary
     packaging/portable/check mail
 
 Set `APPIMAGE_RUNTIME` to the pinned runtime file for an offline build. The builder verifies the runtime’s SHA-256 digest. The checks run in a private home directory with a fresh D-Bus session and virtual X server.
+
+## Publishing a release
+
+Set the version in `meson.build` and add notes in `releases/v<VERSION>.md` for that version. In GitHub Actions, run **Build Linux binaries** on `main` and select **Publish a GitHub release**. Only a manual run with this option can publish. The release job checks the version, the release notes and both checksums before creating a new tag at the tested commit. Existing tags are left alone.

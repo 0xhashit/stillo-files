@@ -9,10 +9,13 @@ if [[ ${3:-} != --in-session ]]; then
     home=$(mktemp -d)
     trap 'rm -rf "$home"' EXIT
     mkdir -m700 "$home/run" "$home/bin"
+    # Terminal's short-lived PTY checks can leave the server with no clients.
+    # Keep one display alive between commands and the next xdotool connection.
     env -i HOME="$home" PATH="$home/bin:/usr/bin:/bin" XDG_RUNTIME_DIR="$home/run" \
         USER="$(id -un)" SHELL=/bin/sh LANG=C.UTF-8 GDK_BACKEND=x11 GSETTINGS_BACKEND=keyfile \
         NO_AT_BRIDGE=1 APPIMAGE_EXTRACT_AND_RUN=1 \
-        xvfb-run -a dbus-run-session -- "$0" "$app" "$out" --in-session
+        xvfb-run -a -s '-screen 0 1280x1024x24 -noreset -nolisten tcp' \
+            dbus-run-session -- "$0" "$app" "$out" --in-session
     exit
 fi
 cd "$HOME"
@@ -99,6 +102,10 @@ for program in "$out/stillo-$app" "$out/stillo-$app-x86_64.AppImage"; do
         if [[ $app == mail ]]; then
             # Let GTK release the application ID before starting the next session.
             xdotool windowfocus --sync "$window" key ctrl+q
+            wait "$pid"
+        elif [[ $app == terminal ]]; then
+            # Quit the terminal itself, not the AppImage runtime wrapping it.
+            xdotool windowfocus --sync "$window" key ctrl+shift+q
             wait "$pid"
         else
             kill "$pid"

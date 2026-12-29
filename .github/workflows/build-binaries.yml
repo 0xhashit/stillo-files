@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a GitHub release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,3 +39,39 @@ jobs:
           path: dist/stillo-files*
           if-no-files-found: error
           compression-level: 0
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: publish-linux-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: stillo-files-linux-x86_64
+          path: dist
+      - name: Publish the tested files at this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n "s/^project('stillo-files', 'c', version: '\([^']*\)'.*/\1/p" meson.build)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          test -s "releases/$tag.md"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "::error::Tag $tag already exists"
+            exit 1
+          else
+            test "$?" -eq 2
+          fi
+          (cd dist && sha256sum -c stillo-files.sha256)
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Stillo Files $version" \
+            --notes-file "releases/$tag.md" \
+            dist/stillo-files dist/stillo-files-x86_64.AppImage dist/stillo-files.sha256
